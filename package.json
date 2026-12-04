@@ -1,0 +1,13 @@
+{
+  "name": "team-split",
+  "version": "0.1.0",
+  "description": "QR로 모여 A팀/B팀을 두근두근하게 나누는 편나누기 웹 앱",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
