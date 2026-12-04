@@ -77,8 +77,6 @@ h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;c
 /* 참가자 이름: 코랄색 + 형광펜 밑줄로 한눈에 */
 h1 .who{color:#e5486b;background:linear-gradient(transparent 62%,rgba(255,159,181,.45) 62%);padding:0 2px;border-radius:2px}
 .mine-name{color:#ffcf70}
-.mine.A .mine-name,.mine.B .mine-name{color:#fff}
-.mine.R .mine-name{color:#4a2a00}
 h2{font-size:19px;font-weight:750;letter-spacing:-.02em;margin:0 0 12px}
 p.lead{color:var(--muted);margin:0 0 22px}
 p.lead strong{color:var(--ink)}
@@ -214,12 +212,18 @@ p.lead strong{color:var(--ink)}
 @keyframes reelIn{from{transform:translateY(-75%);opacity:.25;filter:blur(2px)}to{transform:none;opacity:1;filter:none}}
 .reel.stop span{animation:reelStop .7s var(--ux-spring)}
 @keyframes reelStop{0%{transform:translateY(-110%);opacity:0}55%{transform:translateY(10%);opacity:1}100%{transform:none}}
-.mine:not(.wait) .mine-half.team{background:rgba(255,255,255,.24)}
+/* 팀이 정해지면: 바깥 카드는 남색 그대로, 팀 칸만 팀 색으로 꽉 채웁니다 */
+.mine-half.team{transition:background .4s,box-shadow .4s}
+.mine.A .mine-half.team{background:linear-gradient(135deg,#3b63f6,#2f86e6);box-shadow:0 10px 26px -8px rgba(59,99,246,.75),inset 0 0 0 1.5px rgba(255,255,255,.25)}
+.mine.B .mine-half.team{background:linear-gradient(135deg,#e5486b,#f0607c);box-shadow:0 10px 26px -8px rgba(229,72,107,.75),inset 0 0 0 1.5px rgba(255,255,255,.25)}
+.mine.R .mine-half.team{background:linear-gradient(135deg,#f59e0b,#ffbf3c);box-shadow:0 10px 26px -8px rgba(245,158,11,.75),inset 0 0 0 1.5px rgba(255,255,255,.3);color:#3d2400}
+.mine.A .mine-half.team .reel,.mine.B .mine-half.team .reel{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.mine.A .mine-half.team small,.mine.B .mine-half.team small{color:#fff;opacity:.9}
+.mine.R .mine-half.team small{color:#3d2400;opacity:.8}
+.mine:not(.wait) .reel{font-size:34px}
 .mine-msg{margin:10px 2px 0;font-size:14px;font-weight:700;opacity:.92;min-height:1.45em}
 @keyframes pulse{50%{opacity:.55}}
-.mine.A{background:linear-gradient(120deg,var(--A),var(--A2))}
-.mine.B{background:linear-gradient(120deg,var(--B),var(--B2))}
-.mine.R{background:linear-gradient(120deg,var(--R),var(--R2));color:#4a2a00}
+.mine.A,.mine.B,.mine.R{background:var(--ink);color:#fff}
 .mine.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:flash .6s ease-out forwards}
 @keyframes flash{from{opacity:.9}to{opacity:0}}
 .stage.done .mine{animation:bounce .7s var(--ux-spring)}
@@ -928,7 +932,7 @@ function buildStage(room) {
     S.mineShown = true;
     reel.stopped = true;
     m.classList.remove('wait', 'near', 'lockme', 'jolt', 'thump'); m.classList.add(k.team);
-    const label = k.team === 'R' ? '🟨 심판' : k.team === 'A' ? '🔵 A팀' : '🔴 B팀';
+    const label = TEAM[k.team]; // 팀 색 배경 위에서는 색 공 이모지가 묻혀서 글자만
     v.classList.add('stop'); v.innerHTML = `<span>${label}</span>`;
     $$('#mineMsg').textContent = k.team === 'R' ? '🎉 이번 판 심판이에요!' : `🎉 ${TEAM[k.team]} 확정!`;
     if (animate) { m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); SND.mine(); }
