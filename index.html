@@ -109,7 +109,13 @@ p.lead strong{color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid var(--hairline);font-weight:650;font-size:15px;animation:chipIn .45s var(--ux-spring) both}
 .chip.me{background:var(--ink);color:#fff}
-.chip .x{border:0;background:none;padding:0;font-size:14px;opacity:.45;cursor:pointer;color:inherit}
+.chip.host{padding-right:6px}
+.chip .x{flex:none;display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:50%;padding:0;margin-left:2px;background:rgba(229,72,107,.12);color:#e5486b;font-size:13px;font-weight:800;cursor:pointer;transition:background .15s,transform .15s}
+.chip .x:hover,.chip .x:focus-visible{background:#e5486b;color:#fff;transform:scale(1.08)}
+.chip.me .x{background:rgba(255,255,255,.18);color:#fff}
+.kick-hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.kick-hint b{color:#e5486b}
+.kicked{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:rgba(229,72,107,.1);color:#b4234a;font-weight:700;font-size:15px}
 @keyframes chipIn{from{transform:scale(.6);opacity:0}}
 .count{color:var(--primary);font-weight:800}
 .hint{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:14.5px;padding:6px 0}
@@ -462,7 +468,7 @@ const player = {
       if (off > net.bestOffset) { net.bestOffset = off; clockOffset = off; }
       state.room = m.room;
       const me = store.playerId(state.code);
-      if (me && !state.room.players.some((p) => p.id === me)) store.clearPlayer(state.code);
+      if (me && !state.room.players.some((p) => p.id === me)) { store.clearPlayer(state.code); state.kicked = true; }
       render();
     } else if (m.req && net.waits.has(m.req)) {
       const w = net.waits.get(m.req); net.waits.delete(m.req);
@@ -534,7 +540,7 @@ paintSound();
 function go(view, code) {
   const sameRoom = code && code === state.code && state.room && state.room.code === code;
   state.view = view; state.error = '';
-  if (!sameRoom) state.room = null;
+  if (!sameRoom) { state.room = null; state.kicked = false; }
   if (view === 'home') { state.code = null; closeNet(); }
   else state.code = code;
   history.replaceState(null, '', code ? `?room=${code}${view === 'host' ? '&host=1' : ''}` : location.pathname);
@@ -633,6 +639,7 @@ function joinForm(room) {
   <span class="eyebrow">🎟️ 방 ${room.code}</span>
   <h1>입장할 준비가<br><span class="g">거의 끝났어요</span></h1>
   <div class="glass">
+    ${state.kicked ? `<p class="kicked">🚪 방장이 이 방에서 내보냈어요. 이 방이 맞다면 이름을 확인하고 다시 들어오세요.</p>` : ''}
     <h2>✍️ 이름이나 닉네임</h2>
     <div class="row">
       <input class="field" id="playerName" maxlength="12" placeholder="예: 민수" value="${esc(store.name())}" onkeydown="if(event.key==='Enter')join('playerName')">
@@ -653,11 +660,12 @@ function playerTop(room) {
 
 function playersCard(room, host) {
   const me = store.playerId(state.code);
-  const chips = room.players.map((p) => `<span class="chip ${p.id === me ? 'me' : ''}">${esc(p.name)}${host ? `<button class="x" aria-label="${esc(p.name)} 내보내기" onclick="kick('${p.id}')">✕</button>` : ''}</span>`).join('');
+  const chips = room.players.map((p) => `<span class="chip ${p.id === me ? 'me' : ''} ${host ? 'host' : ''}">${esc(p.name)}${host ? `<button class="x" title="내보내기" aria-label="${esc(p.name)} 내보내기" onclick="kick('${p.id}')">✕</button>` : ''}</span>`).join('');
   return `
   <div class="glass">
     <h2>👥 참가자 <span class="count">${room.players.length}명</span></h2>
     ${room.players.length ? `<div class="chips">${chips}</div>` : `<div class="hint"><span class="dot"></span>QR을 찍고 들어오는 중…</div>`}
+    ${host && room.players.length ? `<p class="kick-hint">잘못 들어온 사람은 이름 옆 <b>✕</b>를 눌러 내보낼 수 있어요.</p>` : ''}
   </div>`;
 }
 
@@ -1159,7 +1167,7 @@ async function join(inputId) {
     } else {
       playerId = (await player.request({ t: 'join', name, playerId: store.playerId(state.code) })).playerId;
     }
-    store.setPlayerId(state.code, playerId); store.setName(name); state.error = '';
+    store.setPlayerId(state.code, playerId); store.setName(name); state.error = ''; state.kicked = false;
     render();
   } catch (e) { state.error = e.message; $('#top')._h = ''; render(); }
 }
@@ -1170,7 +1178,9 @@ function leave() {
 }
 function kick(playerId) {
   const p = state.room.players.find((x) => x.id === playerId);
-  if (!p || !confirm(`${p.name}님을 내보낼까요?`)) return;
+  if (!p) return;
+  if (stage.running) return alert('추첨이 끝난 뒤에 내보낼 수 있어요.');
+  if (!confirm(`${p.name}님을 내보낼까요?` + (state.room.result ? '\n지금 추첨 결과는 지워지고, 다시 섞어야 해요.' : ''))) return;
   if (playerId === store.playerId(state.code)) store.clearPlayer(state.code);
   host.remove(playerId);
 }
