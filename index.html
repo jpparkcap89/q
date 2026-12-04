@@ -208,6 +208,18 @@ p.lead strong{color:var(--ink)}
 .mine.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:flash .6s ease-out forwards}
 @keyframes flash{from{opacity:.9}to{opacity:0}}
 .stage.done .mine{animation:bounce .7s var(--ux-spring)}
+/* 참가자 긴장 연출: 심장 박동, 움찔, 내 이름 고정 */
+.mine.wait{transition:background .4s,box-shadow .4s}
+.mine.thump{animation:thump .32s ease-out}
+@keyframes thump{0%{transform:scale(1)}18%{transform:scale(1.035)}36%{transform:scale(1)}54%{transform:scale(1.02)}100%{transform:scale(1)}}
+.mine.jolt{animation:jolt .35s linear}
+@keyframes jolt{20%{transform:translateX(-6px) rotate(-1deg)}40%{transform:translateX(5px) rotate(1deg)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.mine.near{background:#3a2f55}
+.mine.lockme{background:#5a1d2e;box-shadow:0 0 0 3px #ff9fb5,0 0 30px rgba(229,72,107,.55);animation:lockme .12s linear infinite}
+@keyframes lockme{25%{transform:translate(1px,-1px)}75%{transform:translate(-1px,1px)}}
+.mine.wait small{font-size:14px;opacity:.9;min-height:1.4em}
+.pc.me{box-shadow:0 0 0 2px var(--ink);font-weight:850}
+.pc.me::after{content:" (나)";font-size:12px;opacity:.6}
 @keyframes bounce{40%{transform:scale(1.04)}}
 
 /* 흔들기(긴장) */
@@ -273,6 +285,8 @@ p.lead strong{color:var(--ink)}
 .u245-c.f b{color:var(--ux-accent);transition:none}
 
 @media (prefers-reduced-motion:reduce){
+  /* 동작 줄이기: 움직임은 빼되 카운트다운 숫자·색 변화로 긴장감은 그대로 */
+  .ux .cd b.pop{animation:none!important;opacity:1}
   .blob,.glass,.pool.jig .pc,.col.target,.refbox.target,.stage.quake,.mine.wait .val{animation:none!important}
 }
 @media (max-width:380px){ .roomcode span{width:50px;height:60px;font-size:32px} .u026-c{width:50px;height:60px} h1{font-size:27px} }
@@ -471,6 +485,7 @@ const SND = {
   count: (n) => tone(n ? 520 : 880, n ? .16 : .35, 'sine', .18),
   land: () => { tone(110, .22, 'triangle', .3); tone(220, .12, 'square', .06); },
   mine: () => [660, 880, 1320].forEach((f, i) => tone(f, .18, 'triangle', .14, i * .07)),
+  heart: (v = .25) => { tone(62, .13, 'sine', v); tone(54, .11, 'sine', v * .7, .16); },
   fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i > 3 ? .5 : .16, 'triangle', .14, i * .11)),
 };
 let tapped = false; document.addEventListener('pointerdown', () => { tapped = true; }, { passive: true });
@@ -871,13 +886,14 @@ function buildStage(room) {
     const col = $$('#col' + k.team);
     if (animate && col) { col.classList.remove('thunk'); void col.offsetWidth; col.classList.add('thunk'); SND.land(); vibrate(k.p.id === me ? [80, 40, 160] : 25); }
     if (k.p.id === me) revealMine(k, animate);
+    else if (animate) relief(k);
   }
   function revealMine(k, animate) {
     const m = $$('#mine'), v = $$('#mineVal');
     if (!m || S.mineShown) return;
     S.mineShown = true;
     v._stop = true; cancelAnimationFrame(v._raf);
-    m.classList.remove('wait'); m.classList.add(k.team);
+    m.classList.remove('wait', 'near', 'lockme', 'jolt', 'thump'); m.classList.add(k.team);
     m.querySelector('small').textContent = `${k.p.name}님은`;
     decode(v, k.team === 'R' ? '🟨 심판' : k.team === 'A' ? '🔵 A팀' : '🔴 B팀', animate ? 900 : 0);
     if (animate) { m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); SND.mine(); }
@@ -888,12 +904,50 @@ function buildStage(room) {
     const c = chip(id); if (c) { c.classList.remove('A', 'B', 'R'); c.classList.add('hot', cls); }
   }
 
+  /* ── 내 자리 카드의 긴장 연출 (참가자 화면의 주인공은 '나') ── */
+  S.moodAt = 0; S.beatAt = 0;
+  const minePending = () => !!mineIn && !S.mineShown;
+  function mineMood(cls, text) {
+    const m = $$('#mine'); if (!m) return;
+    m.classList.toggle('near', cls === 'near'); m.classList.toggle('lockme', cls === 'lockme');
+    const s = m.querySelector('small');
+    if (s.textContent !== text) s.textContent = text;
+    S.moodAt = performance.now();
+  }
+  function jolt() {
+    const m = $$('#mine'); if (!m) return;
+    m.classList.remove('jolt'); void m.offsetWidth; m.classList.add('jolt');
+    mineMood('', '😳 방금 내 이름이…?!');
+  }
+  // 남은 사람이 줄수록 심장 박동이 빨라집니다 (내 자리가 아직 안 정해졌을 때)
+  function heartbeat(now, i) {
+    const m = $$('#mine'); if (!m || !minePending()) return;
+    const left = tl.picks.length - i;                       // 아직 안 뽑힌 사람 수 (나 포함)
+    const interval = Math.max(330, 1100 - (1 - left / tl.picks.length) * 900);
+    if (now - S.beatAt < interval) return;
+    S.beatAt = now;
+    m.classList.remove('thump'); void m.offsetWidth; m.classList.add('thump');
+    SND.heart(left <= 2 ? .4 : .25);
+    if (left <= 2) vibrate(18);
+  }
+  // 다른 사람이 뽑혀 자리에 앉을 때: 안도 + 남은 자리 알림
+  function relief(k) {
+    if (!minePending()) return;
+    const left = tl.picks.length - S.placed - 1;
+    mineMood('', left <= 1 ? '😮‍💨 휴… 이제 정말 나만 남았어요' : `휴… ${k.p.name}님이었어요 · 남은 자리 ${left}`);
+  }
+  if (mineIn) {
+    const myChip = chip(me); myChip && myChip.classList.add('me');
+    $$('#mine small').textContent = '내 이름이 불릴까…?';
+  }
+
   stage.running = true;
   render(); // 방장 버튼을 '추첨 중'으로
 
   function frame() {
     if (!el.contains($$('#stg'))) return;
-    let t = rm ? Infinity : serverNow() - startedAt;
+    // '동작 줄이기'가 켜진 휴대폰(배터리 절약 모드 등)도 결과로 건너뛰지 않고 같은 시간표로 진행합니다
+    const t = serverNow() - startedAt;
     const now = performance.now();
     $$('#stBar').style.setProperty('--p', Math.max(0, Math.min(1, t / tl.end)));
 
@@ -939,8 +993,10 @@ function buildStage(room) {
       else setTitle(`추첨 ${i + 1} / ${tl.picks.length}`, true), setSub(`<span class="t${k.team}">${TEAM[k.team]}</span>에 들어갈 사람은…`);
 
       // 하이라이트: 처음엔 빠르게, 끝으로 갈수록 느려지다가 마지막 순간 정답에서 덜덜 떱니다
-      if (p > .82) { hotChip(k.p.id, k.team); const c = chip(k.p.id); c && c.classList.add('lock'); }
-      else {
+      if (p > .82) {
+        hotChip(k.p.id, k.team); const c = chip(k.p.id); c && c.classList.add('lock');
+        if (minePending()) mineMood(k.p.id === me ? 'lockme' : 'near', k.p.id === me ? '두근… 두근… 설마…?!' : '누구지…?');
+      } else {
         const interval = 55 + 330 * p * p;
         if (now - S.lastHop > interval && remaining.length) {
           S.lastHop = now;
@@ -948,8 +1004,12 @@ function buildStage(room) {
           if (remaining.length > 1 && pick.dataset.id === S.hot) pick = remaining[(remaining.indexOf(pick) + 1) % remaining.length];
           hotChip(pick.dataset.id, k.team);
           SND.tick(p);
+          // 하이라이트가 내 이름 위를 지나가면 움찔
+          if (minePending() && pick.dataset.id === me) { jolt(); vibrate(12); }
         }
+        if (minePending() && now - S.moodAt > 900) mineMood('', `${TEAM[k.team]} 자리를 뽑는 중 · 아직 내 이름은 통 안에 있어요`);
       }
+      heartbeat(now, i);
       stage.raf = requestAnimationFrame(frame); return;
     }
 
