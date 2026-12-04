@@ -198,9 +198,19 @@ p.lead strong{color:var(--ink)}
 
 /* 나의 팀 카드 */
 .mine{position:relative;border-radius:22px;padding:16px 18px;margin-bottom:14px;background:var(--ink);color:#fff;overflow:hidden;transition:background .5s}
-.mine small{display:block;font-size:13px;font-weight:700;opacity:.75}
-.mine .val{font-size:34px;font-weight:900;letter-spacing:-.03em;line-height:1.2;margin-top:2px;min-height:42px}
-.mine.wait .val{animation:pulse 1s ease-in-out infinite}
+.mine small{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.7}
+/* 반은 내 이름, 반은 돌아가는 팀 칸 */
+.mine-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mine-half{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:96px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.09);min-width:0}
+.mine-name{font-weight:900;letter-spacing:-.03em;line-height:1.12;word-break:keep-all;overflow-wrap:anywhere}
+.mine-name.xl{font-size:40px} .mine-name.l{font-size:32px} .mine-name.m{font-size:25px} .mine-name.s{font-size:20px}
+.reel{height:46px;overflow:hidden;font-size:28px;font-weight:900;letter-spacing:-.03em;line-height:46px;white-space:nowrap}
+.reel span{display:block;animation:reelIn var(--rs,150ms) linear}
+@keyframes reelIn{from{transform:translateY(-75%);opacity:.25;filter:blur(2px)}to{transform:none;opacity:1;filter:none}}
+.reel.stop span{animation:reelStop .7s var(--ux-spring)}
+@keyframes reelStop{0%{transform:translateY(-110%);opacity:0}55%{transform:translateY(10%);opacity:1}100%{transform:none}}
+.mine:not(.wait) .mine-half.team{background:rgba(255,255,255,.24)}
+.mine-msg{margin:10px 2px 0;font-size:14px;font-weight:700;opacity:.92;min-height:1.45em}
 @keyframes pulse{50%{opacity:.55}}
 .mine.A{background:linear-gradient(120deg,var(--A),var(--A2))}
 .mine.B{background:linear-gradient(120deg,var(--B),var(--B2))}
@@ -217,7 +227,6 @@ p.lead strong{color:var(--ink)}
 .mine.near{background:#3a2f55}
 .mine.lockme{background:#5a1d2e;box-shadow:0 0 0 3px #ff9fb5,0 0 30px rgba(229,72,107,.55);animation:lockme .12s linear infinite}
 @keyframes lockme{25%{transform:translate(1px,-1px)}75%{transform:translate(-1px,1px)}}
-.mine.wait small{font-size:14px;opacity:.9;min-height:1.4em}
 .pc.me{box-shadow:0 0 0 2px var(--ink);font-weight:850}
 .pc.me::after{content:" (나)";font-size:12px;opacity:.6}
 @keyframes bounce{40%{transform:scale(1.04)}}
@@ -851,7 +860,14 @@ function buildStage(room) {
     <div class="st-title" id="stTitle"></div>
     <p class="st-sub" id="stSub"></p>
     <div class="st-bar"><i id="stBar"></i></div>
-    ${mineIn ? `<div class="mine wait" id="mine"><small>${esc(mineIn.p.name)}님의 자리는…</small><div class="val" id="mineVal"></div></div>` : ''}
+    ${mineIn ? `
+    <div class="mine wait" id="mine">
+      <div class="mine-grid">
+        <div class="mine-half"><small>참가자</small><b class="mine-name ${nameSize(mineIn.p.name)}">${esc(mineIn.p.name)}</b></div>
+        <div class="mine-half team"><small>팀</small><div class="reel" id="mineVal" aria-live="polite"><span>?</span></div></div>
+      </div>
+      <p class="mine-msg" id="mineMsg">내 이름이 불릴까…?</p>
+    </div>` : ''}
     <div class="cols">
       <div class="col A" id="colA"><h3>🔵 A팀 <small id="cntA">0/${r.teamA.length}</small></h3><ul class="slots">${slots('A', r.teamA)}</ul></div>
       <div class="col B" id="colB"><h3>🔴 B팀 <small id="cntB">0/${r.teamB.length}</small></h3><ul class="slots">${slots('B', r.teamB)}</ul></div>
@@ -868,7 +884,20 @@ function buildStage(room) {
   const S = { placed: 0, cd: null, cur: -1, hop: 0, hot: null, lastHop: 0, done: false, mineShown: false, title: '' };
   const cnt = { A: 0, B: 0 };
   const startedAt = room.startedAt || serverNow();
-  if (mineIn) spinGlyphs($$('#mineVal'));
+  // 팀 칸: 결정될 때까지 A팀 → B팀 (→ 심판) 이 슬롯처럼 계속 돌아갑니다
+  const REEL = ['🔵 A팀', '🔴 B팀'].concat(r.referee ? ['🟨 심판'] : []);
+  const reel = { i: 0, at: 0, ms: 150, stopped: false };
+  function spinReel(now) {
+    const v = $$('#mineVal');
+    if (!v || reel.stopped || !el.contains(v)) return;
+    if (now - reel.at > reel.ms) {
+      reel.at = now; reel.i = (reel.i + 1) % REEL.length;
+      v.style.setProperty('--rs', Math.min(reel.ms, 160) + 'ms');
+      v.innerHTML = `<span>${REEL[reel.i]}</span>`;
+    }
+    requestAnimationFrame(spinReel);
+  }
+  if (mineIn) requestAnimationFrame(spinReel);
 
   function setTitle(t, plain) { if (S.title !== t) { S.title = t; const h = $('#stTitle'); if (plain) { cancelAnimationFrame(h._raf); h.textContent = t; } else decode(h, t, 700); } }
   function setSub(html, hot) { const s = $$('#stSub'); if (s._h !== html) { s._h = html; s.innerHTML = html; } s.classList.toggle('hot', !!hot); }
@@ -892,10 +921,11 @@ function buildStage(room) {
     const m = $$('#mine'), v = $$('#mineVal');
     if (!m || S.mineShown) return;
     S.mineShown = true;
-    v._stop = true; cancelAnimationFrame(v._raf);
+    reel.stopped = true;
     m.classList.remove('wait', 'near', 'lockme', 'jolt', 'thump'); m.classList.add(k.team);
-    m.querySelector('small').textContent = `${k.p.name}님은`;
-    decode(v, k.team === 'R' ? '🟨 심판' : k.team === 'A' ? '🔵 A팀' : '🔴 B팀', animate ? 900 : 0);
+    const label = k.team === 'R' ? '🟨 심판' : k.team === 'A' ? '🔵 A팀' : '🔴 B팀';
+    v.classList.add('stop'); v.innerHTML = `<span>${label}</span>`;
+    $$('#mineMsg').textContent = k.team === 'R' ? '🎉 이번 판 심판이에요!' : `🎉 ${TEAM[k.team]} 확정!`;
     if (animate) { m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); SND.mine(); }
   }
   function hotChip(id, cls) {
@@ -910,7 +940,8 @@ function buildStage(room) {
   function mineMood(cls, text) {
     const m = $$('#mine'); if (!m) return;
     m.classList.toggle('near', cls === 'near'); m.classList.toggle('lockme', cls === 'lockme');
-    const s = m.querySelector('small');
+    reel.ms = cls === 'lockme' ? 75 : cls === 'near' ? 100 : 150; // 긴장될수록 팀 칸이 빨리 돕니다
+    const s = $$('#mineMsg');
     if (s.textContent !== text) s.textContent = text;
     S.moodAt = performance.now();
   }
@@ -938,7 +969,6 @@ function buildStage(room) {
   }
   if (mineIn) {
     const myChip = chip(me); myChip && myChip.classList.add('me');
-    $$('#mine small').textContent = '내 이름이 불릴까…?';
   }
 
   stage.running = true;
@@ -1028,6 +1058,8 @@ function buildStage(room) {
   }
   stage.raf = requestAnimationFrame(frame);
 }
+// 이름 길이에 맞춰 글자 크기를 고릅니다 (최대 12자)
+function nameSize(n) { const l = Array.from(n).length; return l <= 3 ? 'xl' : l <= 5 ? 'l' : l <= 8 ? 'm' : 's'; }
 function shuffleArr(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* ======================= 동작 ======================= */
