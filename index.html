@@ -82,7 +82,7 @@ p.lead{color:var(--muted);margin:0 0 22px}
 p.lead strong{color:var(--ink)}
 .glass{background:var(--panel);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--panel-line);border-radius:var(--r-lg);padding:20px;margin-bottom:14px;box-shadow:var(--shadow)}
 /* 화면이 바뀔 때만 등장 애니메이션 (참가자 목록이 갱신될 때마다 깜빡이지 않도록) */
-#top .glass,#stage .glass{animation:pageIn .5s var(--ux-ease) both}
+#top .glass,#stage .glass,#roster .glass{animation:pageIn .5s var(--ux-ease) both}
 @keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .btn{display:block;width:100%;border:0;border-radius:var(--r-md);padding:15px 18px;font:inherit;font-size:16px;font-weight:700;cursor:pointer;background:var(--primary);color:#fff;box-shadow:0 12px 26px -12px rgba(59,99,246,.7);transition:background .2s,transform .3s var(--ux-spring)}
 .btn:hover{background:var(--primary-hover)}
@@ -119,6 +119,22 @@ p.lead strong{color:var(--ink)}
 .formula b{padding:4px 10px;border-radius:999px}
 .formula .a{background:var(--A-soft);color:var(--A)} .formula .b{background:var(--B-soft);color:var(--B)} .formula .r{background:var(--R-soft);color:#b45309}
 .controls{display:grid;gap:10px;margin-top:4px}
+/* 방장용 팀 명단 */
+.roster-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}
+.roster-head h2{margin:0}
+.btn.small{width:auto;padding:9px 14px;font-size:14px;border-radius:12px}
+.btn.ghost.done{color:var(--ux-mint);border-color:rgba(43,179,154,.35)}
+.roster-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rteam{border-radius:18px;padding:12px 12px 8px;color:#fff}
+.rteam.A{background:linear-gradient(135deg,#3b63f6,#2f86e6)}
+.rteam.B{background:linear-gradient(135deg,#e5486b,#f0607c)}
+.rteam h3{display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px;font-size:16px;font-weight:850}
+.rteam h3 small{font-size:13px;font-weight:750;opacity:.85}
+.rteam ol{list-style:none;margin:0;padding:0}
+.rteam li{display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid rgba(255,255,255,.22);font-size:17px;font-weight:750;word-break:keep-all;overflow-wrap:anywhere}
+.rteam li:first-child{border-top:0}
+.rteam .no{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.25);font-size:12px;font-weight:800}
+.rref{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ffbf3c);color:#3d2400;font-size:17px;font-weight:800}
 .hostnote{margin:-4px 0 12px;padding:10px 12px;border-radius:14px;background:rgba(255,207,112,.25);color:#7a4b00;font-size:13.5px;line-height:1.5;text-align:left}
 .netbar{position:sticky;top:8px;z-index:20;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px;padding:10px 14px;border-radius:999px;background:#24324a;color:#fff;font-size:14px;font-weight:700;box-shadow:var(--shadow)}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
@@ -320,6 +336,7 @@ p.lead strong{color:var(--ink)}
   <div id="netbar" role="status"></div>
   <section id="top"></section>
   <section id="stage"></section>
+  <section id="roster"></section>
   <section id="players"></section>
   <section id="controls"></section>
 </main>
@@ -547,6 +564,7 @@ function render() {
   } else {
     setHTML($('#top'), meIn ? playerTop(room) : joinForm(room));
   }
+  setHTML($('#roster'), view === 'host' && room.result && !stage.running ? rosterCard(room) : '');
   setHTML($('#players'), playersCard(room, view === 'host'));
   setHTML($('#controls'), view === 'host' ? hostControls(room) : (meIn ? `<button class="btn ghost" onclick="leave()">방 나가기</button>` : ''));
   syncStage();
@@ -643,6 +661,34 @@ function playersCard(room, host) {
   </div>`;
 }
 
+// 추첨이 끝난 뒤 방장에게 보여 주는 팀 명단 (단톡방에 붙여 넣기 좋게 복사도 됩니다)
+function rosterCard(room) {
+  const r = room.result;
+  const list = (ps) => ps.map((p, i) => `<li><span class="no">${i + 1}</span>${esc(p.name)}</li>`).join('');
+  return `
+  <div class="glass roster">
+    <div class="roster-head">
+      <div><p class="label">Teams · Round ${room.round}</p><h2>📋 팀 명단</h2></div>
+      <button class="btn ghost small" id="rosterCopy" onclick="copyRoster()">명단 복사</button>
+    </div>
+    <div class="roster-cols">
+      <div class="rteam A"><h3>🔵 A팀 <small>${r.teamA.length}명</small></h3><ol>${list(r.teamA)}</ol></div>
+      <div class="rteam B"><h3>🔴 B팀 <small>${r.teamB.length}명</small></h3><ol>${list(r.teamB)}</ol></div>
+    </div>
+    ${r.referee ? `<div class="rref"><b>🟨 심판</b><span>${esc(r.referee.name)}</span></div>` : ''}
+  </div>`;
+}
+function rosterText(room) {
+  const r = room.result, names = (ps) => ps.map((p) => p.name).join(', ');
+  return [`[편나누기 ${room.round}번째 결과]`, `🔵 A팀 (${r.teamA.length}명): ${names(r.teamA)}`, `🔴 B팀 (${r.teamB.length}명): ${names(r.teamB)}`]
+    .concat(r.referee ? [`🟨 심판: ${r.referee.name}`] : []).join('\n');
+}
+function copyRoster() {
+  const text = rosterText(state.room);
+  try { if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).catch(() => fallbackCopy(text)); else fallbackCopy(text); } catch { fallbackCopy(text); }
+  const b = document.getElementById('rosterCopy');
+  if (b) { b.textContent = '복사됨 ✓'; b.classList.add('done'); setTimeout(() => { b.textContent = '명단 복사'; b.classList.remove('done'); }, 1800); }
+}
 function hostControls(room) {
   const n = room.players.length, busy = stage.running;
   const f = n < 2 ? '' : n % 2
@@ -723,8 +769,8 @@ function copyLink() {
   tip.textContent = '복사됨';
   copyT = setTimeout(() => { root.classList.remove('is-copied'); tip.textContent = ''; }, 1800);
 }
-function fallbackCopy() { // http(내부망)에서는 clipboard API가 막혀 있어 예전 방식으로 복사
-  const t = document.createElement('textarea'); t.value = joinUrl(); document.body.appendChild(t); t.select();
+function fallbackCopy(text = joinUrl()) { // clipboard API가 막힌 환경에서는 예전 방식으로 복사
+  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
   try { document.execCommand('copy'); } catch {} t.remove();
 }
 
@@ -982,6 +1028,8 @@ function buildStage(room) {
 
   stage.running = true;
   render(); // 방장 버튼을 '추첨 중'으로
+  // 새로 시작한 추첨이면 무대가 화면에 오도록 (방장 화면은 QR 카드가 위에 있어서)
+  if (serverNow() - startedAt < 2000) setTimeout(() => el.scrollIntoView({ behavior: rm ? 'auto' : 'smooth', block: 'start' }), 50);
 
   function frame() {
     if (!el.contains($$('#stg'))) return;
@@ -1063,6 +1111,8 @@ function buildStage(room) {
       if (t - tl.end < 3000) { confetti(); SND.fanfare(); vibrate([60, 40, 60]); }
       stage.running = false;
       render();
+      // 방장: 축하를 잠깐 보여 준 뒤 팀 명단으로 내려갑니다
+      if (state.view === 'host' && t - tl.end < 3000) setTimeout(() => { const ro = $('#roster'); ro && ro.firstElementChild && ro.scrollIntoView({ behavior: rm ? 'auto' : 'smooth', block: 'start' }); }, 1800);
     }
   }
   stage.raf = requestAnimationFrame(frame);
