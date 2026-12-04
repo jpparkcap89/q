@@ -74,6 +74,11 @@ header.top{display:flex;align-items:center;gap:10px;margin-bottom:22px}
 .label{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--primary);text-transform:uppercase;margin:0 0 4px}
 h1{font-size:30px;line-height:1.25;font-weight:850;letter-spacing:-.028em;margin:16px 0 10px}
 h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* 참가자 이름: 코랄색 + 형광펜 밑줄로 한눈에 */
+h1 .who{color:#e5486b;background:linear-gradient(transparent 62%,rgba(255,159,181,.45) 62%);padding:0 2px;border-radius:2px}
+.mine-name{color:#ffcf70}
+.mine.A .mine-name,.mine.B .mine-name{color:#fff}
+.mine.R .mine-name{color:#4a2a00}
 h2{font-size:19px;font-weight:750;letter-spacing:-.02em;margin:0 0 12px}
 p.lead{color:var(--muted);margin:0 0 22px}
 p.lead strong{color:var(--ink)}
@@ -620,7 +625,7 @@ function playerTop(room) {
   if (room.result) return '';
   return `
   <span class="eyebrow">🎟️ 방 ${room.code}</span>
-  <h1>${esc(me.name)}님,<br><span class="g">곧 운명이 정해져요</span></h1>
+  <h1><span class="who">${esc(me.name)}</span>님,<br><span class="g">곧 운명이 정해져요</span></h1>
   <div class="glass"><div class="hint"><span class="dot"></span>방장이 편을 나눌 때까지 기다려 주세요</div></div>`;
 }
 
