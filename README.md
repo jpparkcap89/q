@@ -13,7 +13,7 @@
 
 ## 바로 쓰기
 
-**https://jpparkcap89.github.io/q/**
+**https://team.cap89.com/**
 
 방장이 이 주소에서 방을 만들고, 나머지 사람은 QR을 찍거나 같은 주소에서 방 번호를 넣으면 됩니다. Wi‑Fi든 LTE든 상관없습니다.
 
